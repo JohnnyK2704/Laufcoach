@@ -25,3 +25,10 @@ VERSION 6 – ORGANISATION ZUSÄTZLICHER SPORTBELASTUNGEN
 - Jede Aktivität erhält eine eindeutige ID und kann in der Aktivitätsliste einzeln gelöscht werden.
 - Die Liste ist nach Datum sortiert; nach dem Eintragen wird das Datumsfeld auf heute zurückgesetzt.
 - Laufhistorie und zusätzliche Sportbelastungen lassen sich unabhängig voneinander korrigieren/löschen.
+
+
+VERSION 7 – KALENDER UND KÖRPERDATEN
+- Fortschritt enthält einen Monatskalender mit Stern an Tagen mit gespeicherten Läufen.
+- Ein goldener/leuchtender Stern kennzeichnet Läufe, die am Tag einer gespeicherten Planeinheit mindestens die geplante Distanz erreicht/übertroffen haben, ohne dokumentierte Beschwerden, ohne Erschöpfung und mit höchstens moderater subjektiver Anstrengung (RPE <= 7 oder nicht angegeben).
+- Bei älteren Läufen ohne gespeicherte Planreferenz erscheint ein normaler Stern; die App erfindet keine rückwirkende Planbewertung.
+- Profil enthält optionale Größe (cm) und Gewicht (kg). Diese Werte werden gespeichert, aber nicht zur Berechnung von Herzfrequenzzonen verwendet: Dafür sind Ruhepuls, Maximalpuls und/oder fachgerecht gemessene Schwellen relevant. Größe/Gewicht können in späteren Auswertungen als ergänzender Kontext dienen.
