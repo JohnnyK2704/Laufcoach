@@ -1,18 +1,15 @@
-Mein Laufcoach – PWA
+MEIN LAUFCOACH – VERSION 3
 
-INSTALLATION
-1. ZIP-Datei vollständig entpacken (Windows: Rechtsklick > Alle extrahieren).
-2. Neues GitHub-Repository erstellen, z. B. mein-laufcoach.
-3. Alle enthaltenen Dateien und den Ordnerinhalt auf oberster Ebene des Repositorys hochladen.
-4. Settings > Pages > Deploy from a branch > main > /(root) auswählen.
-5. Veröffentlichte URL auf dem Smartphone öffnen und zum Home-Bildschirm hinzufügen.
+Änderungen:
+- Das Startniveau wird jetzt tatsächlich berücksichtigt: Wiedereinstieg, 5 km, 10 km oder regelmäßiges Laufen.
+- Wenn das Feld „Aktuell am Stück (km)“ leer bleibt, verwendet die App einen passenden Ausgangswert aus der gewählten Laufniveau-Kategorie.
+- Nach jedem gespeicherten Lauf bewertet der Coach Beschwerden, Erholung, subjektive Anstrengung (1–10), Pace und optional Herzfrequenz neu.
+- Der Wochenplan wird daraufhin angepasst: vorsichtige Steigerung bei stabilen Einheiten, Halten/Reduzieren bei hoher Anstrengung oder Müdigkeit, Pause bei deutlichen Beschwerden.
+- Andere intensive Sporteinheiten werden weiterhin bei der Terminplanung berücksichtigt.
+- Bei knappen Wettkampfzeiträumen werden Hinweise zur möglichen Machbarkeit angezeigt.
 
-WICHTIG ZUR TRAININGSSTEUERUNG
-Der Coach verwendet konservative, regelbasierte Prinzipien: Individualisierung nach FITT (Häufigkeit, Intensität, Dauer, Art, Progression), zunächst überwiegend lockere Belastung, nicht aufeinanderfolgende Laufeinheiten beim Wiedereinstieg, stufenweiser Aufbau nach Verträglichkeit, Berücksichtigung von Müdigkeit/Schmerz und Reduktion vor dem Wettkampf. Es gibt bewusst keine starre 10%-Regel.
+Wichtig:
+Die Trainingssteuerung ist ein evidenzinformierter, regelbasierter Coach und kein klinisch oder sportwissenschaftlich validiertes Trainingsmodell. Herzfrequenz und Pace sind nur unter vergleichbaren Bedingungen sinnvoll vergleichbar. Beschwerden haben Vorrang vor dem Plan. Bei deutlichen, wiederkehrenden oder anhaltenden Schmerzen bitte pausieren und medizinisch abklären lassen.
 
-Die App ist kein sportmedizinisch validiertes Medizinprodukt und ersetzt keine Leistungsdiagnostik oder individuelle Betreuung. Herzfrequenzwerte sind ohne gemessene Schwellen/Maximalpuls nur begrenzt interpretierbar; deshalb werden keine vermeintlich exakten Pulszonen aus der Altersformel erfunden. Bei Brustschmerz, Schwindel, ungewöhnlicher Atemnot oder deutlichen/anhaltenden Schmerzen Training abbrechen und medizinisch abklären.
-
-Die konkrete Wochenplanung ist eine vorsichtige algorithmische Orientierung, keine Garantie, einen Halbmarathon an einem bestimmten Datum sicher zu schaffen. Wenn Ausgangsniveau und verbleibende Zeit nicht zusammenpassen, sollte das Ziel verschoben oder angepasst werden.
-
-DATENSCHUTZ
-Alle Daten bleiben lokal im Browser (localStorage). Regelmäßig über die App exportieren. Keine KI-Schnittstelle, kein Serverkonto.
+DATENSCHUTZ:
+Alle Profildaten und Trainingsdaten bleiben lokal im Browser auf dem jeweiligen Gerät. GitHub Pages stellt nur die App-Dateien bereit. Es gibt keinen Account und keinen Server für persönliche Trainingsdaten. Regelmäßig über Einstellungen ein JSON-Backup exportieren.
