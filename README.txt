@@ -18,3 +18,10 @@ Herzfrequenz wird von Temperatur, Stress, Schlaf, Flüssigkeit, Gelände und Sen
 
 Datenschutz:
 Alle Daten bleiben lokal im Browser. Regelmäßig JSON-Backup exportieren. Ein Reset löscht die Daten nur in diesem Browser auf diesem Gerät; Exporte und andere Geräte bleiben davon unberührt.
+
+
+VERSION 6 – ORGANISATION ZUSÄTZLICHER SPORTBELASTUNGEN
+- Die Eingabe zusätzlicher Sportarten befindet sich jetzt im Bereich „Lauf eintragen“ und nicht mehr in den Einstellungen.
+- Jede Aktivität erhält eine eindeutige ID und kann in der Aktivitätsliste einzeln gelöscht werden.
+- Die Liste ist nach Datum sortiert; nach dem Eintragen wird das Datumsfeld auf heute zurückgesetzt.
+- Laufhistorie und zusätzliche Sportbelastungen lassen sich unabhängig voneinander korrigieren/löschen.
