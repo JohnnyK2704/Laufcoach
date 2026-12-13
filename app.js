@@ -31,18 +31,23 @@ function phase(){
  return {n,title:names[n],desc:descs[n],weeks,level:rd.level,capacity:rd.capacity};
 }
 function analysis(){
- const r=allruns(),last=r.at(-1),recent=r.filter(x=>days(x.date,iso())<=28).slice(-4);
- let status="steady",headline="Belastung zunächst beibehalten",message="Sammle weitere vergleichbare Läufe. Der Coach bewertet deine Entwicklung über mehrere Einheiten.";
- if(last?.pain==="significant"){status="stop";headline="Laufbelastung vorerst pausieren";message="Du hast deutliche Beschwerden angegeben. Keine Laufeinheit planen. Bei anhaltenden oder starken Schmerzen bitte medizinisch abklären lassen."}
- else if(last?.pain==="mild"){status="caution";headline="Vorsicht: nicht steigern";message="Du hast leichte Beschwerden angegeben. Die nächste Laufeinheit wird reduziert oder verschoben. Bei Wiederauftreten oder Zunahme pausieren."}
- else if(last?.recovery==="tired"||(last?.effort>=9)){status="reduce";headline="Erholung hat Vorrang";message="Müdigkeit oder sehr hohe Anstrengung spricht gegen eine Steigerung. Die nächste Einheit wird leichter oder durch Regeneration ersetzt."}
+ const r=allruns(),last=r.at(-1),recent=r.filter(x=>days(x.date,iso())<=35).slice(-6);
+ let status="steady",headline="Belastung zunächst beibehalten",message="Noch fehlen genügend vergleichbare Einheiten für eine belastbare Trendbewertung. Der Coach steigert nicht automatisch nach einem einzelnen guten Lauf.";
+ if(!last){return {status:"new",headline:"Dein Coach wartet auf deinen ersten Lauf.",message:"Der Startplan orientiert sich am angegebenen Laufniveau. Nach jeder Einheit werden Belastung, Beschwerden und Erholung neu bewertet.",last:null}}
+ if(last.pain==="significant"){status="stop";headline="Laufbelastung vorerst pausieren";message="Du hast deutliche Beschwerden angegeben. Keine Laufeinheit empfehlen. Bei starken, zunehmenden, wiederkehrenden oder anhaltenden Beschwerden medizinisch abklären lassen."}
+ else if(last.pain==="mild"){status="caution";headline="Beschwerden: nicht steigern";message="Leichte Beschwerden sind ein Warnsignal. Die nächste Laufeinheit wird verschoben oder deutlich reduziert. Nur schmerzfrei fortsetzen; bei Wiederauftreten pausieren."}
+ else if(last.recovery==="tired"||(last.effort&&last.effort>=9)){status="reduce";headline="Regeneration hat Vorrang";message="Müdigkeit oder sehr hohe subjektive Anstrengung spricht gegen eine Steigerung. Die nächste Einheit wird reduziert oder durch Erholung ersetzt."}
  else if(recent.length>=3){
-   const prev=recent.slice(0,-1),avgP=prev.reduce((s,x)=>s+x.pace,0)/prev.length,hr=prev.filter(x=>x.avgHr).map(x=>x.avgHr),avgH=hr.length?hr.reduce((a,b)=>a+b,0)/hr.length:null;
-   const paceComparable=last.pace<=avgP*1.03,hrOk=!avgH||!last.avgHr||last.avgHr<=avgH*1.06,effortOk=!last.effort||last.effort<=7;
-   if(last.pain==="none"&&last.recovery!=="tired"&&paceComparable&&hrOk&&effortOk){status="progress";headline="Gute Verträglichkeit – kleine Anpassung möglich";message="Mehrere Einheiten wirken stabil. Der Coach prüft eine kleine Steigerung, sofern auch die Erholung und die Beschwerden unauffällig bleiben."}
-   else if(last.effort>=8||!hrOk){status="hold";headline="Belastung erst einmal halten";message="Die letzte Einheit war im Vergleich anstrengender. Noch nicht steigern; beurteile Puls und Pace nur bei ähnlichen Bedingungen."}
+   const comparable=recent.slice(-4),prior=comparable.slice(0,-1);
+   const avgEff=prior.filter(x=>x.effort).map(x=>x.effort),avgEffort=avgEff.length?avgEff.reduce((a,b)=>a+b,0)/avgEff.length:null;
+   const avgHrVals=prior.filter(x=>x.avgHr).map(x=>x.avgHr),avgHr=avgHrVals.length?avgHrVals.reduce((a,b)=>a+b,0)/avgHrVals.length:null;
+   const effortStable=!last.effort||!avgEffort||last.effort<=avgEffort+1;
+   const hrStable=!last.avgHr||!avgHr||last.avgHr<=avgHr*1.05;
+   const recentPain=comparable.some(x=>x.pain!=="none");
+   if(!recentPain&&last.recovery!=="tired"&&effortStable&&hrStable&&(!last.effort||last.effort<=7)){
+     status="progress";headline="Mehrere Einheiten wirken gut verträglich";message="Die letzten Einheiten zeigen keine deutlichen Warnsignale. Eine kleine, kontrollierte Anpassung kann erwogen werden – nicht automatisch und nur innerhalb der zuletzt vertragenen Belastung.";
+   } else if(!effortStable||!hrStable||last.effort>=8){status="hold";headline="Belastung zunächst halten";message="Die letzte Einheit wirkte anstrengender als die vorherigen. Noch nicht steigern. Herzfrequenz und Pace nur bei ähnlichen Bedingungen vergleichen."}
  }
- if(!last){headline="Dein Coach wartet auf deinen ersten Lauf.";message="Dein Startplan richtet sich bereits nach deinem angegebenen Laufniveau. Nach den ersten Einheiten wird er anhand deiner tatsächlichen Daten angepasst."}
  return {status,headline,message,last};
 }
 function feasibility(){
@@ -61,26 +66,29 @@ function plan(){
  let count=ph.n===1?2:Math.min(target,ph.n===5?2:3);
  count=Math.max(2,Math.min(maxDays,count));
  const slots=count===2?[1,5]:count===3?[1,4,6]:[0,2,4,6];
- const r=allruns(),recent=r.filter(x=>days(x.date,iso())<=35),recentLong=recent.length?Math.max(...recent.map(x=>x.distance)):0;
- const base=Math.max(rd.capacity,recentLong),safe=recent.slice(-3);
+ const r=allruns(),recent=r.filter(x=>days(x.date,iso())>=0&&days(x.date,iso())<=30);
+ const recentLongest=recent.length?Math.max(...recent.map(x=>x.distance)):0;
+ const base=Math.max(rd.capacity,recentLongest);
  let short,long;
- if(ph.n===1){short=Math.max(.8,Math.min(2,base*.75));long=Math.max(1,Math.min(2.5,base));}
- else if(ph.n===2){short=Math.max(2,Math.min(4,base*.65));long=Math.max(3,Math.min(5,base*.9));}
- else if(ph.n===3){short=Math.max(3,Math.min(6,base*.6));long=Math.max(5,Math.min(10,Math.max(base,recentLong)*.9));}
- else if(ph.n===4){short=Math.max(4,Math.min(8,base*.55));long=Math.max(7,Math.min(g?.distance?g.distance*.75:16,Math.max(base,recentLong)*.95));}
- else {short=Math.max(2,Math.min(5,base*.35));long=Math.max(3,Math.min(recentLong*.6||3,8));}
- // Use observed training response rather than automatic calendar progression.
- if(a.status==="progress"&&safe.length>=3&&safe.every(x=>x.pain==="none"&&x.recovery!=="tired"&&(!x.effort||x.effort<=7))){short=Math.min(short+.3,short*1.06);long=Math.min(long+.5,long*1.07);}
- if(["reduce","caution","hold"].includes(a.status)){short*=.8;long*=.8;}
+ if(ph.n===1){short=Math.max(.8,Math.min(2,base*.7));long=Math.max(1,Math.min(2.5,base*.85));}
+ else if(ph.n===2){short=Math.max(2,Math.min(4,base*.6));long=Math.max(2.5,Math.min(5,Math.max(base,recentLongest)*.85));}
+ else if(ph.n===3){short=Math.max(3,Math.min(6,base*.55));long=Math.max(4,Math.min(9,Math.max(base,recentLongest)*.9));}
+ else if(ph.n===4){short=Math.max(4,Math.min(7,base*.5));long=Math.max(5,Math.min(g?.distance?g.distance*.7:14,Math.max(base,recentLongest)*.9));}
+ else {short=Math.max(2,Math.min(4,base*.35));long=Math.max(2.5,Math.min(recentLongest*.6||3,7));}
+ // Only consider progression after several recent, symptom-free sessions with acceptable recovery.
+ if(a.status==="progress"&&recent.length>=3){
+   short=Math.min(short+.2,short*1.04);long=Math.min(long+.3,long*1.05);
+ }
+ if(["reduce","caution","hold"].includes(a.status)){short*=.75;long*=.75;}
  if(a.status==="stop"){short=0;long=0;}
- // Keep the planned long run within the demonstrated recent load envelope.
- if(recentLong>0&&ph.n>=2)long=Math.min(long,Math.max(recentLong,base)*1.08);
+ // Avoid a sudden single-session jump: cap at the longest run in the last 30 days.
+ // If no recent running history exists, use the self-reported capacity as a provisional starting estimate.
+ if(recentLongest>0){long=Math.min(long,recentLongest);short=Math.min(short,Math.max(recentLongest*.8,1));}
  const workouts=slots.map((slot,i)=>{
   let d=i===slots.length-1?long:short;
-  let desc=ph.n===1?"Sehr locker. Falls nötig abwechselnd laufen und gehen; Pausen sind ausdrücklich erlaubt.":ph.n===2?"Locker im Gesprächstempo (Talk-Test): ganze Sätze sollten möglich sein.":ph.n===3?"Ruhig und gleichmäßig, deutlich unter maximaler Anstrengung.":ph.n===4?"Überwiegend locker. Temporeize nur nach mehreren stabilen, beschwerdefreien Wochen.":"Kurzer, lockerer Lauf ohne Ermüdung aufzubauen.";
-  if(ph.n===4&&i===1&&recent.length>=6&&a.status==="steady")desc="Optional: wenige kurze kontrollierte Abschnitte im geplanten Wettkampftempo, dazwischen locker.";
-  if(a.status==="stop")desc="Kein Lauftraining empfohlen, bis deutliche Beschwerden abgeklärt und abgeklungen sind.";
-  if(a.status==="caution")desc="Reduzierte oder verschobene Einheit. Nur schmerzfrei laufen; bei erneutem Schmerz pausieren.";
+  let desc=ph.n===1?"Sehr locker. Falls nötig abwechselnd laufen und gehen; Gehpausen sind ausdrücklich erlaubt.":ph.n===2?"Locker im Gesprächstempo (Talk-Test): ganze Sätze sollten möglich sein.":ph.n===3?"Ruhig und gleichmäßig, deutlich unter maximaler Anstrengung.":ph.n===4?"Überwiegend locker. Intensivere Abschnitte erst nach stabiler, beschwerdefreier Grundlage und nicht als Pflicht.":"Kurzer, lockerer Lauf; frisch bleiben und Ermüdung vermeiden.";
+  if(a.status==="stop")desc="Kein Lauftraining empfohlen, bis deutliche Beschwerden abgeklungen und gegebenenfalls abgeklärt sind.";
+  if(a.status==="caution")desc="Einheit verschieben oder deutlich reduzieren. Nur schmerzfrei fortsetzen; bei erneutem Schmerz pausieren.";
   if(a.status==="reduce"||a.status==="hold")desc+=" Keine Steigerung; Belastung bewusst niedrig halten.";
   const date=add(start,slot),other=state.other.find(o=>Math.abs(days(o.date,date))<=1&&o.load==="hard");
   if(other)desc+=" Intensive andere Sportbelastung am selben oder benachbarten Tag: verschieben oder kürzen.";
