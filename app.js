@@ -60,6 +60,38 @@ function feasibility(){
  if(d>=5&&weeks<4&&c<2.5)return "Das Zeitfenster ist knapp. Ein späteres Ziel oder ein Run-Walk-Finish könnte sinnvoller sein.";
  return "";
 }
+function hrZones(){
+ const p=state.profile||{},age=Number(p.age)||0,rest=Number(p.restHr)||0,max=Number(p.maxHr)||0;
+ const vt1=Number(p.vt1)||0,vt2=Number(p.vt2)||0;
+ if(vt1&&vt2&&vt2>vt1){
+   return {method:"Schwellenbasiert berechnet",detail:"VT1/VT2 laut eingetragener Leistungsdiagnostik",easy:[Math.round(vt1*.85),vt1],steady:[vt1,Math.round((vt1+vt2)/2)],hard:[Math.round((vt1+vt2)/2),vt2],source:"diagnostic"};
+ }
+ let effectiveMax=max,source=p.maxHrSource||"unknown",label="";
+ if(effectiveMax>0){
+   if(source==="test")label="Gemessener Maximalpuls";
+   else if(source==="watch")label="Höchster Uhr-Messwert – Orientierung";
+   else if(source==="estimate")label="Altersbasierte Schätzung";
+   else label="Maximalpuls ohne Quellenangabe";
+ } else if(age>0){
+   effectiveMax=Math.round(208-.7*age);source="estimate";label="Altersbasierte Schätzung (208 − 0,7 × Alter)";
+ }
+ if(effectiveMax>0&&rest>0&&effectiveMax>rest){
+   const reserve=effectiveMax-rest,range=(lo,hi)=>[Math.round(rest+reserve*lo),Math.round(rest+reserve*hi)];
+   return {method:"Berechnet – Herzfrequenzreserve",detail:label+(source==="test"?"":"; nicht als diagnostische Schwelle validiert"),easy:range(.5,.65),steady:range(.65,.75),hard:range(.75,.85),source};
+ }
+ if(effectiveMax>0){
+   return {method:"Geschätzt – Anteil am Maximalpuls",detail:label, easy:[Math.round(effectiveMax*.6),Math.round(effectiveMax*.7)],steady:[Math.round(effectiveMax*.7),Math.round(effectiveMax*.8)],hard:[Math.round(effectiveMax*.8),Math.round(effectiveMax*.87)],source};
+ }
+ return null;
+}
+function zoneForWorkout(w,z){
+ if(!z)return "Keine verlässliche Pulszielzone verfügbar. Bitte locker im Gesprächstempo laufen (Talk-Test) und Belastungsempfinden beachten.";
+ const easy=z.easy,steady=z.steady,hard=z.hard;
+ let range=easy,name="Locker / Grundlage";
+ if(/Temp|Intervall/i.test(w.type)){range=hard;name="Intensiver Bereich – nur bei passender Trainingsphase";}
+ const label=`${range[0]}–${range[1]} bpm`;
+ return `${name}: ${label} · ${z.method} <small>${esc(z.detail)}</small>`;
+}
 function plan(){
  const ph=phase(),a=analysis(),start=wk(),g=goal(),prof=state.profile||{},rd=readiness();
  const maxDays=Number(prof.maxDays)||3,target=Math.min(maxDays,Number(g?.runsPerWeek)||3);
@@ -110,7 +142,9 @@ function render(){
 }
 function renderPlan(){
  let w=plan(),p=w.phase,a=analysis();$("planPhasePill").textContent="Phase "+p.n;$("planPhaseTitle").textContent=p.title;$("planPhaseText").textContent=p.desc;$("recommendedDays").textContent=Math.min(Number(state.profile?.maxDays)||3,Number(goal()?.runsPerWeek)||3)+" / Woche";$("targetKm").textContent=fmt(w.workouts.reduce((s,x)=>s+x.distance,0));$("weekRange").textContent=datefmt(w.start)+" – "+datefmt(add(w.start,6));
- $("workoutList").innerHTML=w.workouts.map(x=>`<div class="workout ${x.done?"done":""}"><div class="day"><b>${dt(x.date).getDate()}</b>${dt(x.date).toLocaleDateString("de-DE",{weekday:"short"})}</div><div><strong>${esc(x.type)} ${x.done?"✓":""}</strong><p>${esc(x.desc)}</p></div><div class="km">${x.distance} km</div></div>`).join("");
+ const zones=hrZones();
+ $("zoneSummary").innerHTML=zones?`<b>Locker / Grundlage: ${zones.easy[0]}–${zones.easy[1]} bpm</b><br><small>${esc(zones.method)} · ${esc(zones.detail)}</small><br><br><b>Moderat: ${zones.steady[0]}–${zones.steady[1]} bpm</b><br><small>Orientierungsbereich, nicht für jede Einheit vorgesehen.</small>`:"Noch keine ausreichenden individuellen Daten für eine Pulszielzone. Der Coach nutzt Talk-Test und subjektives Belastungsempfinden. Trage Ruhepuls und möglichst einen gemessenen Maximalpuls oder fachgerecht bestimmte Schwellen ein.";
+ $("workoutList").innerHTML=w.workouts.map(x=>`<div class="workout ${x.done?"done":""}"><div class="day"><b>${dt(x.date).getDate()}</b>${dt(x.date).toLocaleDateString("de-DE",{weekday:"short"})}</div><div><strong>${esc(x.type)} ${x.done?"✓":""}</strong><p>${esc(x.desc)}</p><p class="muted">${zoneForWorkout(x,zones)}</p></div><div class="km">${x.distance} km</div></div>`).join("");
  $("planRationale").textContent="Ausgangsniveau: "+["","Wiedereinstieg","Anfänger","Fortgeschritten","Regelmäßiger Läufer"][p.level]+". Der Coach nutzt dein angegebenes Können und deine letzten Laufeinheiten. Nach jedem gespeicherten Lauf wird der Plan neu bewertet. "+a.message+(goal()?" Ziel: "+goal().distance+" km bis "+datefmt(goal().date)+".":"");
 }
 function renderRuns(){
@@ -137,11 +171,11 @@ function addSplit(){let n=$("splitsFields").children.length+1,row=document.creat
 $("runForm").onsubmit=e=>{e.preventDefault();let d=+$("distance").value,t=+$("duration").value;if(!d||!t)return toast("Bitte Distanz und Zeit prüfen.");
  let splits=[...$("splitsFields").children].map(x=>({pace:pacenum(x.children[1].value),hr:+x.children[2].value||null})).filter(x=>x.pace),run={id:crypto.randomUUID(),date:$("runDate").value,distance:d,duration:t,pace:t/d,avgHr:+$("avgHr").value||null,maxHr:+$("maxHr").value||null,splits,notes:$("runNotes").value.trim(),pain:document.querySelector('input[name="pain"]:checked').value,painArea:$("painArea").value.trim(),recovery:$("recovery").value,effort:+$("effort").value||null};
  state.runs.push(run);save();e.target.reset();$("runDate").value=iso();$("splitsFields").innerHTML="";pacePreview();render();tab("dashboard");toast("Lauf gespeichert – Trainingsplan dynamisch neu bewertet.")};
-$("profileForm").onsubmit=e=>{e.preventDefault();state.profile={name:$("profileName").value,age:+$("age").value||null,sex:$("sex").value,level:$("level").value,currentCapacity:+$("currentCapacity").value||0,maxDays:+$("maxDays").value,restHr:+$("restHr").value||null,maxHr:+$("maxHrProfile").value||null,note:$("profileNote").value};save();render();toast("Profil gespeichert – Startniveau berücksichtigt.")};
+$("profileForm").onsubmit=e=>{e.preventDefault();state.profile={name:$("profileName").value,age:+$("age").value||null,sex:$("sex").value,level:$("level").value,currentCapacity:+$("currentCapacity").value||0,maxDays:+$("maxDays").value,restHr:+$("restHr").value||null,maxHr:+$("maxHrProfile").value||null,maxHrSource:$("maxHrSource").value,restHrSource:$("restHrSource").value,vt1:+$("vt1").value||null,vt2:+$("vt2").value||null,testDate:$("testDate").value||null,note:$("profileNote").value};save();render();toast("Profil gespeichert – Startniveau berücksichtigt.")};
 $("goalForm").onsubmit=e=>{e.preventDefault();let old=goal();if(old)old.archived=true;let g={id:crypto.randomUUID(),name:$("goalNameInput").value||"Mein Laufziel",distance:+$("goalKmInput").value,date:$("goalDateInput").value,targetPace:+$("targetPaceMin").value||null,runsPerWeek:+$("targetRuns").value,intent:$("goalIntent").value,archived:false};if(!g.distance||!g.date)return toast("Zieldistanz und Datum angeben.");state.goals.push(g);state.activeGoalId=g.id;state.createdAt=iso();save();render();toast("Ziel gespeichert und Plan berechnet.")};
 $("otherForm").onsubmit=e=>{e.preventDefault();state.other.push({date:$("otherDate").value,type:$("otherType").value,load:$("otherLoad").value});save();renderOther();toast("Zusätzliche Belastung gespeichert.")};
 $("exportBtn").onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="mein-laufcoach-backup.json";a.click();URL.revokeObjectURL(u)};
 $("importFile").onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x.runs)||!Array.isArray(x.goals))throw 0;state={...fresh(),...x};save();render();toast("Backup importiert.")}catch{toast("Import nicht möglich.")}};
-$("resetBtn").onclick=()=>{if(confirm("Alle lokalen Daten löschen? Vorher bitte exportieren.")){localStorage.removeItem(KEY);state=fresh();render();toast("Daten gelöscht.")}};
-function fillSettings(){let p=state.profile,g=goal();if(p){$("profileName").value=p.name||"";$("age").value=p.age||"";$("sex").value=p.sex||"unspecified";$("level").value=p.level||"returning";$("currentCapacity").value=p.currentCapacity||"";$("maxDays").value=p.maxDays||3;$("restHr").value=p.restHr||"";$("maxHrProfile").value=p.maxHr||"";$("profileNote").value=p.note||""}if(g){$("goalNameInput").value=g.name;$("goalKmInput").value=g.distance;$("goalDateInput").value=g.date;$("targetPaceMin").value=g.targetPace||"";$("targetRuns").value=g.runsPerWeek;$("goalIntent").value=g.intent||"finish"}}
+$("resetBtn").onclick=()=>{if(confirm("Wirklich ALLES zurücksetzen? Profil, Laufziele, Trainingshistorie und Zusatzsportarten werden unwiderruflich aus diesem Browser gelöscht. Exportiere vorher ein Backup.")){localStorage.removeItem(KEY);state=fresh();render();toast("Daten gelöscht.")}};
+function fillSettings(){let p=state.profile,g=goal();if(p){$("profileName").value=p.name||"";$("age").value=p.age||"";$("sex").value=p.sex||"unspecified";$("level").value=p.level||"returning";$("currentCapacity").value=p.currentCapacity||"";$("maxDays").value=p.maxDays||3;$("restHr").value=p.restHr||"";$("maxHrProfile").value=p.maxHr||"";$("maxHrSource").value=p.maxHrSource||"unknown";$("restHrSource").value=p.restHrSource||"unknown";$("vt1").value=p.vt1||"";$("vt2").value=p.vt2||"";$("testDate").value=p.testDate||"";$("profileNote").value=p.note||""}if(g){$("goalNameInput").value=g.name;$("goalKmInput").value=g.distance;$("goalDateInput").value=g.date;$("targetPaceMin").value=g.targetPace||"";$("targetRuns").value=g.runsPerWeek;$("goalIntent").value=g.intent||"finish"}}
 fillSettings();render();if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
